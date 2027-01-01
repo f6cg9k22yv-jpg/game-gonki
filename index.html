@@ -1,6 +1,6 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d0f12"><title>CNC Lathe Guide — токарный ЧПУ</title><link rel="stylesheet" href="style.css?v=5"></head><body>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d0f12"><title>CNC Lathe Guide — токарный ЧПУ</title><link rel="stylesheet" href="style.css?v=6"></head><body>
 <header class="top"><div class="brand"><span class="logo">XZ</span><div><b>CNC LATHE GUIDE</b><small>ТОКАРНЫЙ ЧПУ · FANUC A</small></div></div><button id="theme" class="quiet-button" aria-label="Переключить тему">☼</button></header>
-<nav class="nav"><button class="on" data-tab="reference">Справочник</button><button data-tab="builder">Конструктор</button><button data-tab="practice">Практика</button></nav>
+<nav class="nav"><button class="on" data-tab="reference">Справочник</button><button data-tab="builder">Конструктор</button><button data-tab="practice">Практика</button><button data-tab="calculator">Калькулятор</button></nav>
 <main>
 <section class="intro"><div class="eyebrow">ТВОЯ МАСТЕРСКАЯ</div><h1>Вспомнить ЧПУ.<br><em>Понять каждый кадр.</em></h1><p>Выбери команду, запусти анимацию и посмотри, что делает резец или какой режим меняется. Вводи свои размеры для учебной программы.</p><div class="metrics"><span><b id="codeCount">53</b> команд</span><span><b>XZ</b> 2D-визуализация</span><span><b>ISO</b> система A</span></div></section>
 <section id="reference" class="screen">
@@ -18,5 +18,62 @@
 <div class="step-controls"><button id="buildPrev" class="quiet-button" aria-label="Предыдущий этап">‹ Этап</button><div class="step-label"><span id="buildStep">Этап</span><b id="buildPercent">0%</b></div><button id="buildNext" class="quiet-button" aria-label="Следующий этап">Этап ›</button></div>
 <div id="builderStats" class="anim-note"></div><p class="visual-caption">Учебный разрез. Размеры твоей заготовки учтены; скорость воспроизведения условная.</p></div><div class="panel"><div class="section-title"><h2>Учебная программа</h2><button id="copyProgram" class="quiet-button copy">Копировать</button></div><pre id="program" class="syntax"></pre><div class="tip">Это учебный пример для симулятора, не проверенная управляющая программа для реального станка. Перед запуском в симуляторе выставь G54 и корректор инструмента, проверь траекторию и расстояние до патрона.</div></div></div></section>
 <section id="practice" class="screen hidden"><div class="panel"><span class="eyebrow">ПРОВЕРЬ СЕБЯ</span><h2>Вспомни без подсказки</h2><p>Выбери верный ответ, потом проверь пояснение.</p><div class="progress-label" id="quizProgress"></div><div id="quizQuestion"></div><div id="quizOptions" class="quiz-options"></div><div id="quizFeedback"></div><button id="quizNext" class="primary hidden">Следующий вопрос</button></div></section>
+<section id="calculator" class="screen hidden" aria-label="Калькулятор режимов резания">
+ <div class="calc-heading"><div><span class="eyebrow">ТОКАРНЫЕ РАСЧЁТЫ · G21</span><h2>Калькулятор режимов резания</h2><p class="muted">Введи диаметр, скорость резания из данных пластины и подачу. Сразу получишь обороты и команды для учебной программы.</p></div><button id="calcDefaults" class="quiet-button">Пример Ø40</button></div>
+ <div id="calcQuick" class="calc-quick" aria-live="polite"><span id="calcQuickLabel">Обороты для G97</span><strong id="calcQuickValue">795 об/мин</strong><small>Расчёт обновляется при вводе</small></div>
+ <div class="calc-main-grid">
+  <article class="panel calc-input-panel">
+   <div class="section-title"><h2>Исходные параметры</h2><span class="tag">ММ</span></div>
+   <div class="calc-mode" role="group" aria-label="Что рассчитать"><button type="button" data-calc-mode="rpm" class="on" aria-pressed="true">Обороты n</button><button type="button" data-calc-mode="vc" aria-pressed="false">Скорость Vc</button></div>
+   <div class="calc-fields">
+    <label>Диаметр резания D, мм<input id="calcDiameter" type="number" inputmode="decimal" value="40" min="0.1" max="10000" step="any"></label>
+    <label id="calcVcLabel">Скорость резания Vc, м/мин<input id="calcVc" type="number" inputmode="decimal" value="100" min="0.1" max="10000" step="any"></label>
+    <label id="calcRpmLabel" class="hidden">Обороты n, об/мин<input id="calcRpm" type="number" inputmode="decimal" value="800" min="1" max="100000" step="any"></label>
+    <label>Предел оборотов G50, об/мин<input id="calcLimit" type="number" inputmode="numeric" value="2500" min="1" max="100000" step="1"></label>
+    <label>Режим подачи<select id="calcFeedMode"><option value="G99">G99 · мм/об</option><option value="G98">G98 · мм/мин</option></select></label>
+    <label><span id="calcFeedLabel">Подача F, мм/об</span><input id="calcFeed" type="number" inputmode="decimal" value="0.2" min="0.000001" max="100000" step="any"></label>
+    <label>Длина прохода L, мм<input id="calcLength" type="number" inputmode="decimal" value="95" min="0.1" max="100000" step="any"></label>
+   </div>
+   <p class="calc-hint">100 м/мин и прочие начальные числа — только пример. Для реального станка Vc, F и предельные обороты берут из данных пластины, материала, станка и патрона, с учётом закрепления детали.</p>
+   <p id="calcError" class="validation" role="status"></p>
+  </article>
+  <article class="panel calc-result-panel">
+   <div class="section-title"><h2>Результат</h2><span class="tag" id="calcState">РАСЧЁТ</span></div>
+   <div class="calc-rpm-box"><div><span id="calcHeroLabel">Обороты для G97</span><div><strong id="calcHero">795</strong> <small id="calcHeroUnit">об/мин</small></div></div><div class="calc-equation" id="calcFormula">n = 1000 × Vc / (π × D)</div></div>
+   <div class="calc-values" id="calcValues"></div>
+   <div id="calcCapNotice" class="calc-cap"></div>
+   <div class="calc-code-grid">
+    <div><span class="calc-code-title">Постоянные обороты</span><pre id="calcCodeG97" class="syntax"></pre></div>
+    <div><span class="calc-code-title">Постоянная скорость резания</span><pre id="calcCodeG96" class="syntax"></pre></div>
+   </div>
+   <div class="calc-actions"><button id="calcCopyG97" class="primary">Копировать G97</button><button id="calcCopyG96" class="quiet-button">Копировать G96</button><button id="calcApply" class="quiet-button">В конструктор</button></div>
+   <p id="calcApplyNotice" class="calc-hint"></p>
+  </article>
+ </div>
+ <div class="calc-secondary-grid">
+  <article class="panel calc-chart-panel">
+   <div class="section-title"><h2>Обороты при G96</h2><span class="tag">ГРАФИК</span></div><p class="muted">При уменьшении диаметра обороты растут, но не выше введённого ограничения G50.</p><div id="calcChart" class="animation calc-chart"></div>
+  </article>
+  <article class="panel calc-depth-panel">
+   <div class="section-title"><h2>Глубина и число проходов</h2><span class="tag">G71</span></div>
+   <div class="calc-fields">
+    <label>Исходный Ø, мм<input id="calcD0" type="number" inputmode="decimal" value="40" min="0.1" max="10000" step="any"></label>
+    <label>Готовый Ø, мм<input id="calcD1" type="number" inputmode="decimal" value="30" min="0.1" max="10000" step="any"></label>
+    <label>Глубина U (на сторону), мм<input id="calcAP" type="number" inputmode="decimal" value="1" min="0.001" max="1000" step="any"></label>
+    <label>Чистовой припуск по Ø, мм<input id="calcAllow" type="number" inputmode="decimal" value=".4" min="0" max="1000" step="any"></label>
+   </div>
+   <div class="calc-values" id="calcDepthValues"></div><p id="calcDepthError" class="validation" role="status"></p>
+   <p class="calc-hint">Съём на сторону = (начальный Ø − конечный Ø) / 2. Второй U в G71 — припуск по диаметру, первый U — глубина на сторону.</p>
+  </article>
+  <article class="panel calc-units-panel">
+   <div class="section-title"><h2>Миллиметры и микроны</h2><span class="tag">P / Q</span></div><div class="calc-fields">
+    <label>Миллиметры<input id="calcMM" type="number" inputmode="decimal" value="1" step="any"></label>
+    <label>Микроны (мкм)<input id="calcUM" type="number" inputmode="decimal" value="1000" step="any"></label>
+   </div><div class="calc-hint">Например, 0,1 мм = 100 мкм; 2 мм = 2000 мкм. Вводи число в любое из полей. P/Q в G71 — номера кадров, а не размеры.</div><div id="calcUnitError" class="validation" role="status"></div>
+  </article>
+ </div>
+ <p class="calc-sources">Формулы: <a href="https://cdn.sandvik.coromant.com/files/sitecollectiondocuments/services/metal-cutting-e-learning/formulas-and-definitions/formulas-and-definitions-for-turning-metric-enu.pdf#page=1" target="_blank" rel="noopener">Sandvik Coromant, токарная обработка (метрическая система)</a> · <a href="https://sunspire.site/apps/shareware/cnc_v3_manual_eng.pdf#page=40" target="_blank" rel="noopener">руководство CNC Lathe Simulator</a>. Время рассчитано только для рабочего хода, без подводов, отводов и смены инструмента.</p>
+</section>
+
 <footer><p>Учебный справочник, анимации упрощены. Форматы команд ориентированы на систему A приложения CNC Lathe Simulator. На других стойках значения отдельных G-кодов отличаются.</p><a href="https://sunspire.site/apps/shareware/cnc_v3_manual_eng.pdf" target="_blank" rel="noopener">Официальное руководство симулятора</a><span> · </span><a href="https://apps.apple.com/us/app/cnc-lathe-simulator/id1499085878" target="_blank" rel="noopener">Приложение</a></footer></main>
-<div id="toast" role="status"></div><script src="data.js?v=5"></script><script src="app.js?v=5"></script></body></html>
+<div id="toast" role="status"></div><script src="data.js?v=6"></script><script src="app.js?v=6"></script><script src="calc.js?v=6"></script></body></html>
