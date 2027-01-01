@@ -1,8 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(Number(n).toFixed(3)).toString(), clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
-const S={bg:'#091520',grid:'#203342',text:'#bcd1dc',white:'#eaf5fb',cyan:'#53dfe8',yellow:'#ffca63',stock:'#4c7085',stockEdge:'#86a6b7',green:'#8ce5a6',red:'#ff7777'};
-const svg=(body,label)=>'<svg viewBox="0 0 640 320" role="img" aria-label="'+esc(label)+'" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#203342" stroke-width=".7"/></pattern><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#7592a5" stroke-opacity=".25" stroke-width="1"/></pattern></defs><rect width="640" height="320" fill="'+S.bg+'"/><rect x="20" y="35" width="600" height="244" fill="url(#grid)"/>'+body+'</svg>';
+const S={bg:'#19130f',grid:'#3a2f28',text:'#c9bcb0',white:'#fff2e8',cyan:'#ff9b54',yellow:'#ffd083',stock:'#67666b',stockEdge:'#a4a1a4',green:'#8ce5a6',red:'#ff7777'};
+const svg=(body,label)=>'<svg viewBox="0 0 640 320" role="img" aria-label="'+esc(label)+'" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#3a2f28" stroke-width=".7"/></pattern><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#a2a0a0" stroke-opacity=".25" stroke-width="1"/></pattern></defs><rect width="640" height="320" fill="'+S.bg+'"/><rect x="20" y="35" width="600" height="244" fill="url(#grid)"/>'+body+'</svg>';
 const text=(x,y,t,fill=S.text,size=13,anchor='start',w=400)=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-family="system-ui,sans-serif" font-size="'+size+'" text-anchor="'+anchor+'" font-weight="'+w+'">'+esc(t)+'</text>';
 const line=(x1,y1,x2,y2,col=S.grid,width=1,dash='')=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="'+width+'" '+(dash?'stroke-dasharray="'+dash+'"':'')+' stroke-linecap="round"/>';
 const circle=(x,y,r,fill,stroke='',sw=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
@@ -53,13 +53,13 @@ function renderMotion(m,t,a){
  for(let i=0;i<m.s.length;i++){let q=m.s[i],f=clamp(remaining/steps[i],0,1);if(remaining>0||i===0){apply(q,f);active=q;done.push({q,f});}remaining-=steps[i];if(remaining<=0)break}
  const stockX=X(-len), stockRight=X(face);let body='';
  body+=text(24,23,'X / Z · траектория резца',S.text,13, 'start',700)+text(615,23,a==='builder'?'УЧЕБНЫЙ РАСЧЁТ':a.toUpperCase(),S.cyan,11,'end',700);
- body+=rect(28,64,stockX-25,211,'#243a4b','#526b7c',2);
- for(let j=0;j<3;j++)body+=rect(stockX-35,94+j*56,40,19,'#455d70','#68869a',2);
- body+=text(39,289,'ПАТРОН',S.text,11)+line(24,axis,616,axis,'#698494',1.4,'7 5')+line(origin,48,origin,276,S.cyan,1,'4 5')+text(origin+4,289,'Z0',S.cyan,12);
+ body+=rect(28,64,stockX-25,211,'#403a37','#706965',2);
+ for(let j=0;j<3;j++)body+=rect(stockX-35,94+j*56,40,19,'#595453','#817775',2);
+ body+=text(39,289,'ПАТРОН',S.text,11)+line(24,axis,616,axis,'#8e8179',1.4,'7 5')+line(origin,48,origin,276,S.cyan,1,'4 5')+text(origin+4,289,'Z0',S.cyan,12);
  body+=text(35,49,'X (Ø)',S.cyan,12)+text(613,axis-7,'Z +',S.cyan,12,'end');
  // Untouched-stock outline and actual remaining metal.
  let origTop=Y(m.d),origBottom=2*axis-origTop;
- body+=rect(stockX,origTop,origin-stockX,origBottom-origTop,'none','#7192a466',0);
+ body+=rect(stockX,origTop,origin-stockX,origBottom-origTop,'none','#84756a66',0);
  const indices=profile.map((_,i)=>i).filter(i=>sampleZ(i)<=face+.2);
  let top=indices.map(i=>[X(sampleZ(i)),Y(profile[i])]),bot=indices.slice().reverse().map(i=>[X(sampleZ(i)),2*axis-Y(profile[i])]);
  if(top.length)body+='<polygon points="'+[...top,...bot].map(p=>p.join(',')).join(' ')+'" fill="'+S.stock+'" stroke="'+S.stockEdge+'" stroke-width="1.4"/><polygon points="'+[...top,...bot].map(p=>p.join(',')).join(' ')+'" fill="url(#hatch)"/>';
@@ -67,24 +67,24 @@ function renderMotion(m,t,a){
  if(faceGroove<0){const y=Y(26);body+=rect(X(faceGroove),y-5,origin-X(faceGroove),10,S.bg,S.yellow,1)}
  if(thread<0){let z=0,k=0;while(z>thread&&k++<100){let xx=X(z);body+=line(xx,Y(m.d)+1,xx-7,Y(m.d)+7,S.green,1.6);body+=line(xx,2*axis-Y(m.d)-1,xx-7,2*axis-Y(m.d)-7,S.green,1.6);z-=threadVar?2.8+k*.1:3.2}}
  // Planned path, then progress segments; rapid dotted, working path solid.
- for(const q of m.s)body+=line(X(q.a[0]),Y(q.a[1]),X(q.b[0]),Y(q.b[1]),'#8098aa38',1.3,q.kind==='rapid'?'5 5':'');
+ for(const q of m.s)body+=line(X(q.a[0]),Y(q.a[1]),X(q.b[0]),Y(q.b[1]),'#9c8d8038',1.3,q.kind==='rapid'?'5 5':'');
  for(const {q,f} of done){let z=q.a[0]+(q.b[0]-q.a[0])*f,x=q.a[1]+(q.b[1]-q.a[1])*f;body+=line(X(q.a[0]),Y(q.a[1]),X(z),Y(x),q.kind==='cut'?S.green:S.cyan,q.kind==='cut'?2.2:1.5,q.kind==='rapid'?'5 4':'')}
  if(m.finish&&a!=='rapid'&&a!=='home'&&!a.includes('face')&&!a.includes('thread')&&a!=='drill'&&a!=='groove'&&a!=='arcCW'&&a!=='arcCCW'){body+=line(X(-m.cut),Y(m.finish),origin,Y(m.finish),S.yellow,1.3,'4 4');body+=text(X(-m.cut)+5,Y(m.finish)-8,'цель Ø'+fmt(m.finish),S.yellow,11)}
  const tx=X(tool[0]),ty=Y(tool[1]);
- body+=rect(tx+6,ty-34,17,26,'#8093a0','#a8b6bd',2)+'<polygon points="'+[ [tx,ty],[tx+16,ty-8],[tx+8,ty-19] ].map(p=>p.join(',')).join(' ')+'" fill="'+S.yellow+'" stroke="#fff0b9" stroke-width="1"/>'+circle(tx,ty,2.7,S.yellow);
- const read='X '+fmt(tool[1])+'   Z '+fmt(tool[0]);body+=rect(350,42,263,27,'#0f2431','#28485a',4)+text(605,60,read,S.white,13,'end',600);
+ body+=rect(tx+6,ty-34,17,26,'#999092','#c6b8ad',2)+'<polygon points="'+[ [tx,ty],[tx+16,ty-8],[tx+8,ty-19] ].map(p=>p.join(',')).join(' ')+'" fill="'+S.yellow+'" stroke="#fff0b9" stroke-width="1"/>'+circle(tx,ty,2.7,S.yellow);
+ const read='X '+fmt(tool[1])+'   Z '+fmt(tool[0]);body+=rect(350,42,263,27,'#30231b','#5b3a25',4)+text(605,60,read,S.white,13,'end',600);
  body+=line(120,300,146,300,S.cyan,2,'5 4')+text(151,304,'G00 · быстрый',S.text,11)+line(284,300,310,300,S.green,2)+text(315,304,'Рабочий ход',S.text,11)+text(612,304,Math.round(t*100)+'%',S.cyan,12,'end',700);
  return{html:svg(body,active.label||'Движение резца'),note:active.label||'Перемещение резца'}
 }
 function modeVisual(a,t){
  let body=text(24,23,'РЕЖИМ СТАНКА',S.text,12,'start',700)+text(615,23,Math.round(t*100)+'%',S.cyan,12,'end',700),note='';
  const state=t<.28?0:t<.62?1:2,phase=t*Math.PI*2;
- const label=(title,sub,val)=>{body+=text(320,100,title,S.white,26,'middle',750)+text(320,130,sub,S.text,14,'middle')+rect(145,155,350,66,'#122c3b','#375d6f',9)+text(320,196,val,S.cyan,25,'middle',800)};
+ const label=(title,sub,val)=>{body+=text(320,100,title,S.white,26,'middle',750)+text(320,130,sub,S.text,14,'middle')+rect(145,155,350,66,'#37251a','#805033',9)+text(320,196,val,S.cyan,25,'middle',800)};
  if(a==='inch'||a==='mm'){const inch=a==='inch';const w=330;body+=line(130,180,460,180,S.cyan,3);for(let i=0;i<=10;i++){let x=130+i*w/10;body+=line(x,170,x,190,S.text,i%5===0?2:1);if(i%5===0)body+=text(x,212,inch?fmt(i*.1):fmt(i*2.54),S.text,12,'middle')}
  const pos=130+w*t;body+=line(pos,130,pos,195,S.yellow,2)+circle(pos,180,5,S.yellow);body+=text(320,79,inch?'G20 · ДЮЙМЫ':'G21 · МИЛЛИМЕТРЫ',S.white,25,'middle',750)+text(320,109,'Одна физическая длина — разные единицы',S.text,14,'middle')+text(320,251,inch?fmt(t)+' in':fmt(t*25.4)+' мм',S.cyan,24,'middle',700);note=inch?'Одна единица in равна 25,4 мм.':'Координаты отображаются в миллиметрах.'}
  else if(a==='plane'||a.startsWith('offset')||a==='local'||a==='machine'){
  const ix=a.startsWith('offset')?Number(a.slice(6)):0, origin=a==='plane'?450:a==='machine'?100+350*(1-t):a==='local'?450-80*t:450-(ix+1)*12*t;
- body+=rect(110,150,340,72,'#466275','#88a3b2',1)+rect(110,150,340,72,'url(#hatch)')+rect(78,135,38,103,'#253c4a','#697f8f');
+ body+=rect(110,150,340,72,'#656064','#a8a0a0',1)+rect(110,150,340,72,'url(#hatch)')+rect(78,135,38,103,'#463c34','#8b7d73');
  body+=line(70,186,575,186,S.text,1,'5 4')+line(origin,65,origin,252,S.cyan,2,'5 4')+line(origin-18,186,origin+18,186,S.cyan,2)+circle(origin,186,5,S.cyan);
  body+=text(origin+8,80,a==='machine'?'Машинный Z0':'Z0',S.cyan,13)+text(450,240,'Торец',S.text,12,'middle')+text(320,104,a==='plane'?'Плоскость XZ':a==='machine'?'Машинная система':a==='local'?'Локальное смещение':a==='limit'?'G50 · система / ограничение':'Рабочая система №'+(ix+1),S.white,20,'middle',750);
  if(a==='plane'){body+=line(origin,186,origin,186-111*t,S.yellow,3)+line(origin,186,origin+120*t,186,S.yellow,3)+text(origin+12,75,'X +',S.yellow,14)+text(573,204,'Z +',S.yellow,14);note='Для токарной обработки используются оси X и Z.'}
@@ -94,24 +94,41 @@ function modeVisual(a,t){
  let diam=a==='css'?40-22*t:40, rpm=a==='css'?Math.min(2500,1000*150/(Math.PI*diam)):a==='limit'?Math.min(2500,800+3200*t):a==='spinStop'?Math.round(800*(1-t)):800;
  let angle=(a==='spinCCW'?-1:1)*phase*(a==='spinStop'?2*(1-t*.5):a==='css'?2+2*t:a==='limit'?1+2*t:2);
  const cx=215,cy=165,rad=66*(diam/40);
- body+=circle(cx,cy,rad+12,'#182c3a','#4d6b7c',3)+circle(cx,cy,rad,'#456778','#a2b6bd',2);
+ body+=circle(cx,cy,rad+12,'#352921','#806451',3)+circle(cx,cy,rad,'#665d59','#c3b7ad',2);
  for(let i=0;i<8;i++){let z=angle+i*Math.PI/4;body+=line(cx+rad*.35*Math.cos(z),cy+rad*.35*Math.sin(z),cx+rad*.92*Math.cos(z),cy+rad*.92*Math.sin(z),S.yellow,3)}
- body+=circle(cx,cy,8,'#142733',S.text,1)+text(215,261,'Ø '+fmt(diam)+' мм',S.text,14,'middle');
+ body+=circle(cx,cy,8,'#2d231c',S.text,1)+text(215,261,'Ø '+fmt(diam)+' мм',S.text,14,'middle');
  if(a==='feedMin'||a==='feedRev'){let pos=345+180*t;body+=line(345,195,555,195,S.text,2)+circle(pos,195,6,S.cyan)+text(450,100,a==='feedMin'?'G98 · мм/мин':'G99 · мм/об',S.white,22,'middle',700)+text(450,130,a==='feedMin'?'F160 = 160 мм/мин':'F0.2 = 0,2 мм/об',S.cyan,16,'middle')+text(450,250,fmt(16*t)+' мм · условное время',S.text,12,'middle');note=a==='feedRev'?'За каждый полный оборот резец смещается на F.':'Подача задаётся линейной скоростью за минуту.'}
  else if(a.startsWith('cool')){let on=a==='coolOn'?t>.16:t<.62;body+=path([[365,80],[365,110],[320,145]],S.text,7);if(on)for(let i=0;i<12;i++){let f=(t*3+i/12)%1;body+=circle(320-80*f+Math.sin(i)*10,145+55*f,3,S.cyan)}body+=text(455,135,on?'СОЖ ВКЛ':'СОЖ ВЫКЛ',on?S.cyan:S.text,24,'middle',800);note=on?'Жидкость условно поступает к зоне резания.':'Подача жидкости отключена.'}
  else{body+=text(445,112,a==='css'?'G96 · Vc=150 м/мин':a==='rpm'?'G97 · постоянные':a==='limit'?'G50 · ПРЕДЕЛ 2500':a==='spinCW'?'M03 · CW':a==='spinCCW'?'M04 · CCW':'M05 · остановка',S.text,14,'middle',700)+text(445,175,fmt(rpm),S.white,49,'middle',800)+text(445,202,'об/мин',S.cyan,15,'middle',700);note=a==='css'?'Диаметр уменьшается — обороты растут до ограничения G50.':a==='rpm'?'Обороты остаются 800 об/мин.':a==='limit'?'Обороты растут, но не выше заданного ограничения S2500.':a==='spinStop'?'Шпиндель плавно замедляется.':a==='spinCCW'?'Вращение против часовой стрелки.':'Вращение по часовой стрелке.'}
  }
  else if(a.startsWith('comp')){const side=a==='compLeft'?-1:a==='compRight'?1:0;let px=150+350*t,py=160+Math.sin(t*Math.PI)*30;body+=path([[120,160],[250,160],[370,190],[520,190]],S.text,3);body+=path([[120,160+side*16],[250,160+side*16],[370,190+side*16],[520,190+side*16]],S.cyan,2,'6 4');body+=circle(px,py+side*16,12,S.yellow,S.white,1.5)+text(320,90,a==='comp0'?'G40 · по контуру':a==='compLeft'?'G41 · слева':'G42 · справа',S.white,24,'middle',750)+text(320,250,'Радиус вершины компенсируется относительно контура',S.text,13,'middle');note='Сплошная линия — заданный контур; пунктир — траектория с компенсацией.'}
- else if(a==='dwell'){label('G04 · ВЫДЕРЖКА','Движение инструмента приостановлено',fmt((1-t))+' с');body+=rect(145,239,350,5,'#344857')+rect(145,239,350*t,5,S.cyan);note='Таймер идёт, координаты резца стоят на месте.'}
- else if(a==='tool'){const cx=320,cy=158;for(let i=0;i<12;i++){let z=i*Math.PI/6+Math.PI/6*Math.floor(t*6);let x=cx+78*Math.cos(z),y=cy+78*Math.sin(z);body+=circle(x,y,17,i===0&&t>.6?S.yellow:'#2b4556',S.text,1)+text(x,y+5,i+1,i===0&&t>.6?'#17202c':S.text,13,'middle',700)}body+=circle(cx,cy,39,'#142b39',S.cyan,2)+text(cx,cy+5,'T01',S.cyan,16,'middle',750);note='Револьверная головка поворачивается к инструменту №1, выбирается корректор №1.'}
+ else if(a==='dwell'){label('G04 · ВЫДЕРЖКА','Движение инструмента приостановлено',fmt((1-t))+' с');body+=rect(145,239,350,5,'#574337')+rect(145,239,350*t,5,S.cyan);note='Таймер идёт, координаты резца стоят на месте.'}
+ else if(a==='tool'){const cx=320,cy=158;for(let i=0;i<12;i++){let z=i*Math.PI/6+Math.PI/6*Math.floor(t*6);let x=cx+78*Math.cos(z),y=cy+78*Math.sin(z);body+=circle(x,y,17,i===0&&t>.6?S.yellow:'#4f3c2e',S.text,1)+text(x,y+5,i+1,i===0&&t>.6?'#27190f':S.text,13,'middle',700)}body+=circle(cx,cy,39,'#38271d',S.cyan,2)+text(cx,cy+5,'T01',S.cyan,16,'middle',750);note='Револьверная головка поворачивается к инструменту №1, выбирается корректор №1.'}
  else if(a==='cancelDrill'){label('G80 · ОТМЕНА','Активный цикл сверления',t<.55?'G83 АКТИВЕН':'G83 ОТМЕНЁН');note='После отмены автоматические повторения сверления прекращаются.'}
- else{let rows=['N010 G00 X42 Z2','N020 '+(a==='macro'?'G65 P1000':a==='subInner'?'M97 P100':a==='subOuter'?'M98 P1000':a==='subReturn'?'M99':a==='optStop'?'M01':a==='stop'?'M00':a==='rewind'?'M30':'M02'),'N030 G01 Z-20','N040 M30'];for(let i=0;i<rows.length;i++){const y=65+i*43;body+=rect(80,y,480,35,(t<.3?0:t<.65?1:(a==='stop'||a==='optStop'||a==='end'?1:a==='rewind'?0:2))===i?'#16434b':'#122533','#244453',5)+text(95,y+23,rows[i],S.white,15)}
+ else{let rows=['N010 G00 X42 Z2','N020 '+(a==='macro'?'G65 P1000':a==='subInner'?'M97 P100':a==='subOuter'?'M98 P1000':a==='subReturn'?'M99':a==='optStop'?'M01':a==='stop'?'M00':a==='rewind'?'M30':'M02'),'N030 G01 Z-20','N040 M30'];for(let i=0;i<rows.length;i++){const y=65+i*43;body+=rect(80,y,480,35,(t<.3?0:t<.65?1:(a==='stop'||a==='optStop'||a==='end'?1:a==='rewind'?0:2))===i?'#6b351d':'#30231c','#593d2a',5)+text(95,y+23,rows[i],S.white,15)}
  if(a==='macro'||a.startsWith('sub')){body+=text(320,255,t<.35?'ВЫЗОВ':t<.75?(a==='subReturn'?'ВОЗВРАТ':'ВЫПОЛНЕНИЕ ПОДПРОГРАММЫ'):'ВОЗВРАТ В ОСНОВНУЮ',S.cyan,14,'middle',750);note='Указатель исполнения переходит между основной и подпрограммой.'}else{body+=text(320,255,t<.3?'ВЫПОЛНЕНИЕ':a==='stop'||a==='optStop'?'ПАУЗА':a==='rewind'?'КОНЕЦ · ВОЗВРАТ К НАЧАЛУ':'ПРОГРАММА ЗАВЕРШЕНА',S.yellow,14,'middle',750);note=a==='optStop'?'Пауза только при разрешённом опциональном останове.':'Команда управляет ходом исполнения программы.'}}
  return{html:svg(body,'Демонстрация режима '+a),note}
 }
-let selected=CODE_DATA.find(x=>x.code==='G71'),group='Все',search='',favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem('cnc-favorites')||'[]'))}catch{}
+let selected=CODE_DATA.find(x=>x.code==='G71'),group='Точение',search='',favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem('cnc-favorites')||'[]'))}catch{}
 let refT=0,buildT=0,refPlaying=false,buildPlaying=false,buildModel=null,activeTab='reference',lastRef=0,lastBuild=0;
-function renderList(){const list=CODE_DATA.filter(x=>(group==='Все'||(group==='Избранное'?favorites.has(x.code):x.group===group))&&(!search||(x.code+' '+x.title+' '+x.desc).toLowerCase().includes(search)));$('found').textContent=list.length+' / '+CODE_DATA.length;$('codes').innerHTML=list.map(x=>'<button class="code-row '+(x.code===selected.code?'on':'')+'" data-code="'+x.code+'"><b>'+x.code+'</b><span>'+esc(x.title)+'</span></button>').join('')||'<p class="muted">Ничего не найдено</p>'}
+function renderFilters(){
+ const button=(name)=>{const count=name==='Все'?CODE_DATA.length:name==='Избранное'?favorites.size:CODE_DATA.filter(x=>x.group===name).length;
+ return '<button type="button" data-group="'+esc(name)+'" aria-pressed="'+(!search&&name===group)+'" class="'+(!search&&name===group?'on':'')+'"><span>'+esc(name)+'</span><small>'+count+'</small></button>'};
+ $('filters').innerHTML='<div class="filter-fast">'+['Все','Избранное'].map(button).join('')+'</div><div class="filter-label">Циклы обработки</div><div class="filter-grid">'+CYCLE_GROUPS.map(button).join('')+'</div><div class="filter-label">Остальные команды</div><div class="filter-grid">'+OTHER_GROUPS.map(button).join('')+'</div>';
+}
+function filteredCodes(){
+ const q=search.replace(/^[гГ](?=\d)/,'g').replace(/^[мМ](?=\d)/,'m');
+ return CODE_DATA.filter(x=>search?(x.code+' '+x.title+' '+x.desc+' '+x.group).toLowerCase().includes(q):group==='Все'||(group==='Избранное'?favorites.has(x.code):x.group===group));
+}
+function renderList(){
+ const list=filteredCodes(),box=$('codes'),old=box.scrollTop;
+ $('found').textContent=list.length+' / '+CODE_DATA.length;
+ $('listTitle').textContent=search?'Результаты поиска':group==='Все'?'Все команды':group;
+ $('listDescription').textContent=search?'Поиск по всем категориям':GROUP_DESCRIPTIONS[group]|| (group==='Избранное'?'Твои сохранённые команды':'Команды по назначению');
+ const row=x=>'<button type="button" class="code-row '+(x.code===selected.code?'on':'')+'" aria-pressed="'+(x.code===selected.code)+'" data-code="'+x.code+'"><b>'+esc(x.code)+'</b><span>'+esc(x.title)+'</span></button>';
+ box.innerHTML=GROUPS.map(g=>{const rows=list.filter(x=>x.group===g);return rows.length?'<section class="code-section">'+(search||group==='Все'||group==='Избранное'?'<h4>'+esc(g)+' <small>'+rows.length+'</small></h4>':'')+'<div class="code-rows">'+rows.map(row).join('')+'</div></section>':''}).join('')||'<p class="muted empty-state">'+(group==='Избранное'&&!search?'Нажми звёздочку возле команды, чтобы сохранить её.':'Ничего не найдено. Попробуй другой запрос.')+'</p>';
+ box.scrollTop=old;
+}
 function choose(code){const row=CODE_DATA.find(x=>x.code===code);if(!row)return;selected=row;refT=0;refPlaying=false;$('selectedCode').textContent=row.code;$('selectedGroup').textContent=row.group;$('selectedTitle').textContent=row.title;$('selectedDesc').textContent=row.desc;$('syntax').textContent=row.example;$('params').innerHTML=row.params.map(([a,b])=>'<div class="param"><code>'+esc(a)+'</code><span>'+esc(b)+'</span></div>').join('');$('tip').textContent=row.tip;$('favorite').textContent=favorites.has(code)?'★':'☆';$('timeline').value=0;renderList();drawRef()}
 function drawRef(){const model=modelFor(selected.anim),r=model?renderMotion(model,refT,selected.anim):modeVisual(selected.anim,refT);$('animation').innerHTML=r.html;$('animNote').textContent=r.note;$('timeline').value=Math.round(refT*1000);$('play').textContent=refPlaying?'Ⅱ Пауза':refT>=1?'↺ Повторить':'▶ Запуск'}
 function drawBuilder(){if(!buildModel)return;const r=renderMotion(buildModel,buildT,'builder');$('builderAnim').innerHTML=r.html;$('builderTimeline').value=Math.round(buildT*1000);$('builderStats').textContent=r.note+' · '+(Math.round(buildT*100))+'%';$('builderPlay').textContent=buildPlaying?'Ⅱ Пауза':buildT>=1?'↺ Повторить':'▶ Запуск'}
@@ -131,11 +148,11 @@ function updateBuilder(){let v=Object.fromEntries(ids.map(x=>[x,Number($(x).valu
 }
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.remove('show'),1800)}
 async function copy(s){try{await navigator.clipboard.writeText(s);toast('Скопировано')}catch{let t=document.createElement('textarea');t.value=s;document.body.append(t);t.select();let ok=document.execCommand('copy');t.remove();toast(ok?'Скопировано':'Выдели код вручную')}}
-$('codeCount').textContent=CODE_DATA.length;$('filters').innerHTML=GROUPS.map(x=>'<button data-group="'+esc(x)+'" class="'+(x===group?'on':'')+'">'+esc(x)+'</button>').join('');
-$('codes').addEventListener('click',e=>{const b=e.target.closest('[data-code]');if(b)choose(b.dataset.code)});
-$('filters').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(!b)return;group=b.dataset.group;[...$('filters').children].forEach(x=>x.classList.toggle('on',x===b));renderList()});
-$('search').addEventListener('input',e=>{search=e.target.value.trim().toLowerCase();renderList()});
-$('favorite').onclick=()=>{if(favorites.has(selected.code))favorites.delete(selected.code);else favorites.add(selected.code);try{localStorage.setItem('cnc-favorites',JSON.stringify([...favorites]))}catch{}$('favorite').textContent=favorites.has(selected.code)?'★':'☆';renderList()};
+$('codeCount').textContent=CODE_DATA.length;renderFilters();
+$('codes').addEventListener('click',e=>{const b=e.target.closest('[data-code]');if(b){choose(b.dataset.code);if(window.matchMedia('(max-width:760px)').matches)document.querySelector('.details').scrollIntoView({block:'start',behavior:'smooth'});}});
+$('filters').addEventListener('click',e=>{const b=e.target.closest('[data-group]');if(!b)return;group=b.dataset.group;search='';$('search').value='';renderFilters();const first=filteredCodes()[0];if(first&&!filteredCodes().some(x=>x.code===selected.code))choose(first.code);else renderList();$('codes').scrollTop=0;});
+$('search').addEventListener('input',e=>{search=e.target.value.trim().toLowerCase();renderFilters();renderList();$('codes').scrollTop=0;});
+$('favorite').onclick=()=>{if(favorites.has(selected.code))favorites.delete(selected.code);else favorites.add(selected.code);try{localStorage.setItem('cnc-favorites',JSON.stringify([...favorites]))}catch{}$('favorite').textContent=favorites.has(selected.code)?'★':'☆';renderFilters();renderList()};
 $('play').onclick=()=>{if(refT>=1)refT=0;refPlaying=!refPlaying;drawRef()};
 $('reset').onclick=()=>{refT=0;refPlaying=false;drawRef()};
 $('timeline').oninput=()=>{refT=Number($('timeline').value)/1000;refPlaying=false;drawRef()};
