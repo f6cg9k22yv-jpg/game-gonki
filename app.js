@@ -20,9 +20,9 @@ function modelFor(a,custom=null){
  const single=(target=30,l=55)=>[seg(home,[2,target],'rapid','none','Подвод'),seg([2,target],[-l,target],'cut','outer','Рабочая подача'),seg([-l,target],[-l,d+4],'rapid','none','Отвод'),seg([-l,d+4],home,'rapid','none','Возврат')];
  if(a==='rough'){cut=95;s=roughPasses(d,30,95,1,.4,.1,false)}
  else if(a==='finish'){d=30.4;finish=30;cut=95;s=[seg([2,34],[2,30],'rapid','none','Подвод к чистовому диаметру'),seg([2,30],[-95,30],'cut','outer','G70: чистовой проход'),seg([-95,30],[-95,34],'rapid','none','Отвод')]}
- else if(a==='roughSimple'){finish=34;s=roughPasses(40,34,55,1,0,0,false)}
+ else if(a==='roughSimple'){finish=34;cut=25;s=roughPasses(40,34,25,1,0,0,false)}
  else if(a==='rapid'){s=[seg([12,50],[2,44],'rapid','none','Быстрое перемещение'),seg([2,44],[15,50],'rapid','none','Отвод')]}
- else if(a==='linear'){s=single(30,55)}
+ else if(a==='linear'){cut=25;s=single(30,25)}
  else if(a==='home'){s=[seg([-25,44],[2,44],'rapid','none','Промежуточная точка'),seg([2,44],[12,58],'rapid','none','Возврат в референс')]}
  else if(a==='arcCW'||a==='arcCCW'){
  const pts=[];for(let i=0;i<=16;i++){let t=i/16;pts.push([-4-25*t,a==='arcCW'?30+8*Math.sin(t*Math.PI/2):38-8*Math.sin(t*Math.PI/2)])}
@@ -33,48 +33,158 @@ function modelFor(a,custom=null){
  else if(a==='groove'){finish=28;for(const x of [37,34,31,28]){s.push(seg(home,[-22,42],'rapid','none','Позиционирование канавки'),seg([-22,42],[-22,x],'cut','groove','Углубление по X'),seg([-22,x],[-22,42],'rapid','none','Отвод для стружки'))}s.push(seg([-22,42],home,'rapid','none','Возврат'))}
  else if(a==='faceGroove'){for(const z of [-2,-4,-6,-8])s.push(seg(home,[2,26],'rapid','none','Позиционирование'),seg([2,26],[z,26],'cut','facegroove','Углубление канавки вдоль Z'),seg([z,26],[2,26],'rapid','none','Отвод'))}
  else if(a==='drill'){s.push(seg(home,[2,0],'rapid','none','Сверло на оси'));for(const z of [-8,-16,-24,-30])s.push(seg([2,0],[z,0],'cut','drill','Порция сверления'),seg([z,0],[2,0],'rapid','none','Вывод стружки'))}
- else if(a.startsWith('thread')){const targets=a==='threadSingle'||a==='threadVariable'?[37.8]:[39.4,38.9,38.5,38.2,38];finish=38;for(const x of targets)s.push(seg(home,[2,x],'rapid','none','Подвод резьбового резца'),seg([2,x],[-45,x],'cut',a==='threadVariable'?'threadVariable':'thread','Резьбовой проход'),seg([-45,x],[-45,44],'rapid','none','Отвод'),seg([-45,44],home,'rapid','none','Возврат'))}
+ else if(a.startsWith('thread')){const targets=a==='threadSingle'||a==='threadVariable'?[37.8]:a==='threadSimple'?[39,38.5]:[29.4,28.9,28.5,28.2,28];if(a==='threadCycle')d=30;finish=targets.at(-1);cut=25;for(const x of targets)s.push(seg([2,d+4],[2,x],'rapid','none','Подвод резьбового резца'),seg([2,x],[-25,x],'cut',a==='threadVariable'?'threadVariable':'thread','Резьбовой проход'),seg([-25,x],[-25,d+4],'rapid','none','Отвод'),seg([-25,d+4],[2,d+4],'rapid','none','Возврат'))}
  return s.length?{d,len,cut,finish,s}:null
 }
+/* Detailed educational cutaway. Geometry is schematic, X remains a diameter. */
+function segmentTimes(m){return m.s.map(q=>q.kind==='cut'?Math.max(.16,Math.hypot((q.b[0]-q.a[0])*.085,(q.b[1]-q.a[1])*.14)):Math.max(.35,Math.hypot((q.b[0]-q.a[0])*.017,(q.b[1]-q.a[1])*.045)))}
 function renderMotion(m,t,a){
- const dmax=Math.max(m.d+10,...m.s.flatMap(q=>[q.a[1],q.b[1]])),len=Math.max(m.len,...m.s.flatMap(q=>[-q.a[0],-q.b[0]])),origin=548,axis=190,xscale=430/Math.max(100,len),yscale=105/dmax;
- const X=z=>origin+z*xscale,Y=x=>axis-x*yscale;
- const steps=m.s.map(q=>q.kind==='cut'?Math.max(0.6,Math.hypot((q.b[0]-q.a[0])*.07,(q.b[1]-q.a[1])*.13)):Math.max(.28,Math.hypot((q.b[0]-q.a[0])*.018,(q.b[1]-q.a[1])*.055)));
- const duration=steps.reduce((a,b)=>a+b,0);let remaining=clamp(t,0,1)*duration,profile=new Array(161).fill(m.d),face=0,hole=0,faceGroove=0,thread=0,threadVar=false,tool=m.s[0].a,active=m.s[0],done=[];
- const sampleZ=i=>-len+len*i/(profile.length-1);
- function apply(q,f){const z=q.a[0]+(q.b[0]-q.a[0])*f,x=q.a[1]+(q.b[1]-q.a[1])*f;tool=[z,x];if(q.kind!=='cut')return;let lo=Math.min(z,q.a[0]),hi=Math.max(z,q.a[0]);
- if(q.action==='outer'){for(let i=0;i<profile.length;i++){let zz=sampleZ(i);if(zz>=lo-.2&&zz<=hi+.2){let u=Math.abs(z-q.a[0])<1e-6?f:clamp((zz-q.a[0])/(q.b[0]-q.a[0]),0,f);let xx=q.a[1]+(q.b[1]-q.a[1])*u;profile[i]=Math.min(profile[i],Math.max(0,xx))}}}
- else if(q.action==='groove'){for(let i=0;i<profile.length;i++)if(Math.abs(sampleZ(i)-q.a[0])<2.6)profile[i]=Math.min(profile[i],x)}
- else if(q.action==='face'){if(f>.9)face=Math.min(face,z);else face=Math.min(face,z*f);}
- else if(q.action==='drill')hole=Math.min(hole,z);
- else if(q.action==='facegroove')faceGroove=Math.min(faceGroove,z);
- else if(q.action==='thread'||q.action==='threadVariable'){thread=Math.min(thread,z);threadVar=q.action==='threadVariable'}
+ t=clamp(t,0,1);
+ const origin=575,axis=235,len=m.len,dmax=Math.max(m.d+9,...m.s.flatMap(q=>[q.a[1],q.b[1]])),
+       xs=405/Math.max(35,len),ys=106/dmax,X=z=>origin+z*xs,Y=x=>axis-x*ys;
+ const steps=segmentTimes(m);
+ const duration=steps.reduce((sum,v)=>sum+v,0),samples=201;
+ let remaining=t*duration,profile=new Array(samples).fill(m.d),face=new Array(61).fill(0),hole=0,faceGroove=0,threadDepths=[],tool=m.s[0].a,active=m.s[0],activeIndex=0,activeFraction=0,done=[];
+ const sampleZ=i=>-len+len*i/(samples-1);
+ let passCount=0,passes=m.s.map((q,i)=>{if(q.kind==='cut'&&(i===0||m.s[i-1].kind!=='cut'))passCount++;return passCount});
+ const nextPass=i=>passes[i]|| (passCount?1:0);
+ function apply(q,f){
+  const z=q.a[0]+(q.b[0]-q.a[0])*f,x=q.a[1]+(q.b[1]-q.a[1])*f;tool=[z,x];
+  if(q.kind!=='cut'||f<=0)return;
+  const lo=Math.min(z,q.a[0]),hi=Math.max(z,q.a[0]);
+  if(q.action==='outer')for(let i=0;i<samples;i++){
+   const zz=sampleZ(i);if(zz>=lo-len/samples&&zz<=hi+len/samples){
+    const u=Math.abs(q.b[0]-q.a[0])<1e-6?f:clamp((zz-q.a[0])/(q.b[0]-q.a[0]),0,f);
+    profile[i]=Math.min(profile[i],q.a[1]+(q.b[1]-q.a[1])*u);
+   }
+  }
+  else if(q.action==='groove'){for(let i=0;i<samples;i++)if(Math.abs(sampleZ(i)-q.a[0])<=2.1)profile[i]=Math.min(profile[i],x)}
+  else if(q.action==='face'){for(let i=0;i<face.length;i++){let dd=m.d*i/(face.length-1);if(dd>=x)face[i]=Math.min(face[i],z)}}
+  else if(q.action==='drill')hole=Math.min(hole,z);
+  else if(q.action==='facegroove')faceGroove=Math.min(faceGroove,z);
+  else if(q.action==='thread'||q.action==='threadVariable')threadDepths.push({z:Math.min(0,z),diam:x,variable:q.action==='threadVariable'});
  }
- for(let i=0;i<m.s.length;i++){let q=m.s[i],f=clamp(remaining/steps[i],0,1);if(remaining>0||i===0){apply(q,f);active=q;done.push({q,f});}remaining-=steps[i];if(remaining<=0)break}
- const stockX=X(-len), stockRight=X(face);let body='';
- body+=text(24,23,'X / Z · траектория резца',S.text,13, 'start',700)+text(615,23,a==='builder'?'УЧЕБНЫЙ РАСЧЁТ':a.toUpperCase(),S.cyan,11,'end',700);
- body+=rect(28,64,stockX-25,211,'#403a37','#706965',2);
- for(let j=0;j<3;j++)body+=rect(stockX-35,94+j*56,40,19,'#595453','#817775',2);
- body+=text(39,289,'ПАТРОН',S.text,11)+line(24,axis,616,axis,'#8e8179',1.4,'7 5')+line(origin,48,origin,276,S.cyan,1,'4 5')+text(origin+4,289,'Z0',S.cyan,12);
- body+=text(35,49,'X (Ø)',S.cyan,12)+text(613,axis-7,'Z +',S.cyan,12,'end');
- // Untouched-stock outline and actual remaining metal.
- let origTop=Y(m.d),origBottom=2*axis-origTop;
- body+=rect(stockX,origTop,origin-stockX,origBottom-origTop,'none','#84756a66',0);
- const indices=profile.map((_,i)=>i).filter(i=>sampleZ(i)<=face+.2);
- let top=indices.map(i=>[X(sampleZ(i)),Y(profile[i])]),bot=indices.slice().reverse().map(i=>[X(sampleZ(i)),2*axis-Y(profile[i])]);
- if(top.length)body+='<polygon points="'+[...top,...bot].map(p=>p.join(',')).join(' ')+'" fill="'+S.stock+'" stroke="'+S.stockEdge+'" stroke-width="1.4"/><polygon points="'+[...top,...bot].map(p=>p.join(',')).join(' ')+'" fill="url(#hatch)"/>';
- if(hole<0){body+=rect(X(hole),axis-9,origin-X(hole),18,S.bg,S.cyan,0)}
- if(faceGroove<0){const y=Y(26);body+=rect(X(faceGroove),y-5,origin-X(faceGroove),10,S.bg,S.yellow,1)}
- if(thread<0){let z=0,k=0;while(z>thread&&k++<100){let xx=X(z);body+=line(xx,Y(m.d)+1,xx-7,Y(m.d)+7,S.green,1.6);body+=line(xx,2*axis-Y(m.d)-1,xx-7,2*axis-Y(m.d)-7,S.green,1.6);z-=threadVar?2.8+k*.1:3.2}}
- // Planned path, then progress segments; rapid dotted, working path solid.
- for(const q of m.s)body+=line(X(q.a[0]),Y(q.a[1]),X(q.b[0]),Y(q.b[1]),'#9c8d8038',1.3,q.kind==='rapid'?'5 5':'');
- for(const {q,f} of done){let z=q.a[0]+(q.b[0]-q.a[0])*f,x=q.a[1]+(q.b[1]-q.a[1])*f;body+=line(X(q.a[0]),Y(q.a[1]),X(z),Y(x),q.kind==='cut'?S.green:S.cyan,q.kind==='cut'?2.2:1.5,q.kind==='rapid'?'5 4':'')}
- if(m.finish&&a!=='rapid'&&a!=='home'&&!a.includes('face')&&!a.includes('thread')&&a!=='drill'&&a!=='groove'&&a!=='arcCW'&&a!=='arcCCW'){body+=line(X(-m.cut),Y(m.finish),origin,Y(m.finish),S.yellow,1.3,'4 4');body+=text(X(-m.cut)+5,Y(m.finish)-8,'цель Ø'+fmt(m.finish),S.yellow,11)}
- const tx=X(tool[0]),ty=Y(tool[1]);
- body+=rect(tx+6,ty-34,17,26,'#999092','#c6b8ad',2)+'<polygon points="'+[ [tx,ty],[tx+16,ty-8],[tx+8,ty-19] ].map(p=>p.join(',')).join(' ')+'" fill="'+S.yellow+'" stroke="#fff0b9" stroke-width="1"/>'+circle(tx,ty,2.7,S.yellow);
- const read='X '+fmt(tool[1])+'   Z '+fmt(tool[0]);body+=rect(350,42,263,27,'#30231b','#5b3a25',4)+text(605,60,read,S.white,13,'end',600);
- body+=line(120,300,146,300,S.cyan,2,'5 4')+text(151,304,'G00 · быстрый',S.text,11)+line(284,300,310,300,S.green,2)+text(315,304,'Рабочий ход',S.text,11)+text(612,304,Math.round(t*100)+'%',S.cyan,12,'end',700);
- return{html:svg(body,active.label||'Движение резца'),note:active.label||'Перемещение резца'}
+ for(let i=0;i<m.s.length;i++){
+  let q=m.s[i],f=clamp(remaining/steps[i],0,1);
+  if(remaining>0||i===0){apply(q,f);active=q;activeIndex=i;activeFraction=f;done.push({q,f})}
+  remaining-=steps[i];if(remaining<=0)break;
+ }
+ const cutting=active.kind==='cut',complete=t>=.999999,contact=cutting&&!complete&&tool[0]<=0&&tool[0]>=-len&&tool[1]<=m.d+.1;
+ const stockX=X(-len),topY=Y(m.d),btm=2*axis-topY;
+ const stockPoints=profile.map((v,i)=>[X(sampleZ(i)),Y(v)]);
+ const lower=profile.map((v,i)=>[X(sampleZ(i)),2*axis-Y(v)]).reverse();
+ if(a==='faceCycle'||a==='faceSimple'){
+  const right=face.map((z,i)=>[X(z),Y(m.d*i/(face.length-1))]).reverse();
+  const bottomFace=face.map((z,i)=>[X(z),2*axis-Y(m.d*i/(face.length-1))]);
+  stockPoints.splice(0,stockPoints.length,[stockX,topY],...right,...bottomFace,[stockX,btm]);lower.length=0;
+ }
+ const pts=[...stockPoints,...lower].map(p=>p.map(v=>v.toFixed(2)).join(',')).join(' ');
+ const tx=X(tool[0]),ty=Y(tool[1]),prefix='motion-'+(a==='builder'?'b':'r');
+ const url=k=>'url(#'+prefix+k+')';
+ let body='<defs>'+
+ '<linearGradient id="'+prefix+'stock" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d6d3d0"/><stop offset=".14" stop-color="#93969b"/><stop offset=".44" stop-color="#575b61"/><stop offset=".60" stop-color="#85888c"/><stop offset=".84" stop-color="#46484e"/><stop offset="1" stop-color="#97938f"/></linearGradient>'+
+ '<linearGradient id="'+prefix+'steel" x1="0" y1="0" x2="1" y2=".35"><stop stop-color="#77777d"/><stop offset=".45" stop-color="#383b40"/><stop offset="1" stop-color="#929397"/></linearGradient>'+
+ '<linearGradient id="'+prefix+'tip"><stop stop-color="#fff1b8"/><stop offset=".38" stop-color="#e1ac55"/><stop offset="1" stop-color="#825b29"/></linearGradient>'+
+ '<pattern id="'+prefix+'grid" width="27" height="27" patternUnits="userSpaceOnUse"><path d="M27 0H0V27" fill="none" stroke="#41332b" stroke-width=".7" opacity=".8"/></pattern>'+
+ '<pattern id="'+prefix+'rings" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M1 0V8" stroke="#d3d5d6" stroke-opacity=".22" stroke-width=".8"/></pattern>'+
+ '<clipPath id="'+prefix+'stockclip"><polygon points="'+pts+'"/></clipPath>'+
+ '<clipPath id="'+prefix+'scene"><rect x="10" y="82" width="740" height="285" rx="9"/></clipPath>'+
+ '<marker id="'+prefix+'arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#ffad70"/></marker></defs>';
+ body+=rect(0,0,760,440,S.bg,'',0)+rect(14,82,732,285,'#211910','#594132',10)+rect(15,83,730,283,url('grid'),'',9);
+ body+=text(22,24,'ТОКАРНАЯ ОБРАБОТКА · УСЛОВНЫЙ РАЗРЕЗ',S.text,12,'start',750)
+       +text(738,24,Math.round(t*100)+'%',S.cyan,13,'end',750);
+ const stepLabel=complete?'ОПЕРАЦИЯ ЗАВЕРШЕНА':cutting?(contact?'РАБОЧИЙ ХОД · РЕЗАНИЕ':'РАБОЧАЯ ПОДАЧА'):'ХОЛОСТОЙ ХОД';
+ const movementColor=complete?S.green:cutting?S.green:S.cyan;
+ body+=rect(18,35,335,33,'#34271f','#604334',7)+circle(31,51,4,movementColor)+text(44,56,stepLabel,movementColor,13,'start',700);
+ body+=rect(367,35,375,33,'#2b2018','#604334',7)+text(383,56,'X '+fmt(tool[1])+' мм',S.white,15,'start',750)+text(554,56,'Z '+fmt(tool[0])+' мм',S.white,15,'start',750);
+ body+='<g clip-path="'+url('scene')+'">';
+ // Headstock and jaws: shaded steel, jaw ribs and bolts.
+ const left=stockX-116,jaw=stockX-37;
+ body+=rect(left,128,82,216,url('steel'),'#ada4a0',7)+rect(left+8,145,20,182,'#202329','#737177',4)+rect(jaw-22,151,59,166,'#68666a','#b4aaa1',5);
+ for(const yy of [151,292]){body+=rect(jaw-8,yy,55,29,url('steel'),'#a18e80',3);for(let i=0;i<5;i++)body+=line(jaw+1+i*7,yy+4,jaw+1+i*7,yy+25,'#343035',2);body+=circle(jaw-10,yy+14,5,'#28242a','#a19a93');}
+ body+=rect(left+7,212,29,46,'#a09b98','#4b4541',5);
+ // Dashed outline of original blank and current metal profile.
+ body+=rect(stockX,topY,origin-stockX,btm-topY,'none','#e7b18499',0);
+ body+='<polygon points="'+pts+'" fill="'+url('stock')+'" stroke="#c5c1c1" stroke-width="1.45"/><g clip-path="'+url('stockclip')+'"><rect x="'+stockX+'" y="'+topY+'" width="'+(origin-stockX)+'" height="'+(btm-topY)+'" fill="'+url('rings')+'"/>';
+ const highlights=Array.from({length:5},(_,i)=>{const yy=axis+Math.sin(t*Math.PI*20+i*1.23)*(btm-topY)*.46;return line(stockX,yy,origin,yy,'#f2ede74a',i===0?3:1.5)}).join('');
+ body+=highlights+'</g>';
+ // Show newly machined surfaces in pale steel, with a darker chip-free step.
+ let machined=[];
+ for(let i=0;i<samples;i++){if(profile[i]<m.d-.02){machined.push(stockPoints[i]);}else if(machined.length){if(machined.length>1)body+=path(machined,'#e5ede2',2);machined=[];}}
+ if(machined.length>1)body+=path(machined,'#e5ede2',2);
+ if(hole<0){
+  const r=9;
+  body+='<path d="M'+origin+' '+(axis-r)+'H'+X(hole)+'L'+(X(hole)-r*.64)+' '+axis+'L'+X(hole)+' '+(axis+r)+'H'+origin+'Z" fill="#171310" stroke="#ffb57d" stroke-width="1.2"/>';
+ }
+ if(faceGroove<0){for(const yy of [Y(26),axis+(axis-Y(26))])body+=rect(X(faceGroove),yy-4.5,origin-X(faceGroove),9,'#171310','#e8b172',0)}
+ if(threadDepths.length){
+  let z=0,k=0;
+  while(z>Math.min(...threadDepths.map(v=>v.z))&&k++<90){
+   const depth=Math.max(...threadDepths.filter(v=>v.z<=z).map(v=>Math.max(0,m.d-v.diam)),0);
+   if(depth>0){const px=X(z),h=Math.max(2,depth*ys),pitch=(threadDepths[0].variable?2.8+k*.1:3.2)*xs,base=Math.max(2,pitch*.72);
+    body+='<path d="M'+px+' '+topY+'l'+(-base*.5)+' '+h+'l'+(-base*.5)+' '+(-h)+'Z M'+px+' '+btm+'l'+(-base*.5)+' '+(-h)+'l'+(-base*.5)+' '+h+'Z" fill="#171310" stroke="#d3d0ce" stroke-width=".65"/>';
+   }z-=threadDepths[0].variable?2.8+k*.1:3.2;
+  }
+ }
+ body+=line(22,axis,735,axis,'#c9bcb099',1,'9 5')+line(origin,91,origin,358,S.cyan,1.2,'5 5');
+ // Target contour and trajectory; keep separate from material removal.
+ if(['rough','finish','roughSimple','linear','builder'].includes(a)){
+  body+=text(origin-8,btm+20,'Цель Ø'+fmt(m.finish),S.yellow,12,'end',750);
+  body+=line(X(-m.cut),Y(m.finish),origin,Y(m.finish),S.yellow,1,'7 5')+line(X(-m.cut),2*axis-Y(m.finish),origin,2*axis-Y(m.finish),S.yellow,1,'7 5');
+ }
+ for(const q of m.s)body+=line(X(q.a[0]),Y(q.a[1]),X(q.b[0]),Y(q.b[1]),'#d2b7a04a',1.1,q.kind==='rapid'?'5 5':'');
+ for(const {q,f} of done){
+  const z=q.a[0]+(q.b[0]-q.a[0])*f,x=q.a[1]+(q.b[1]-q.a[1])*f;
+  body+=line(X(q.a[0]),Y(q.a[1]),X(z),Y(x),q.kind==='cut'?S.green:S.cyan,q.kind==='cut'?2.0:1.25,q.kind==='rapid'?'5 4':'');
+ }
+ // Tool styles: tip remains at programmed X/Z (diagram enlarged).
+ const poly=(p,fill,stroke)=>'<polygon points="'+p.map(v=>v.join(',')).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.2"/>';
+ if(a==='drill'){
+  const fl=Math.max(60,Math.min(165,30*xs+16));
+  body+=poly([[tx,ty],[tx+12,ty-9],[tx+fl,ty-9],[tx+fl,ty+9],[tx+12,ty+9]],url('steel'),'#c4c4c3');
+  for(let i=17;i<fl-6;i+=12)body+=line(tx+i,ty-8,tx+i+7,ty+8,'#26292e',3);
+  body+=rect(tx+fl,ty-14,46,28,url('steel'),'#a09a91',3);
+ }else if(a==='faceGroove'){
+  body+=rect(tx+6,ty-6,79,12,url('steel'),'#969698',2)+rect(tx,ty-4,15,8,url('tip'),'#f5d58f',1);
+ }else if(a==='groove'){
+  body+=rect(tx-5,ty-68,10,61,url('steel'),'#b5b5b5',2)+rect(tx-6,ty-10,12,10,url('tip'),'#f5d58f',1);
+ }else{
+  body+=poly([[tx+8,ty-17],[tx+22,ty-61],[tx+39,ty-58],[tx+27,ty-9]],url('steel'),'#b2adab');
+  if(a.startsWith('thread'))body+=poly([[tx,ty],[tx+19,ty-15],[tx+5,ty-22]],url('tip'),'#f7dca0');
+  else body+=poly([[tx,ty],[tx+20,ty-7],[tx+26,ty-24],[tx+6,ty-19]],url('tip'),'#f7dca0');
+  body+=circle(tx+15,ty-12,3,'#756046','#f1d18b',1);
+ }
+ // Chip curls appear strictly while cutting material, not during rapid/retract.
+ if(contact){
+  for(let i=0;i<7;i++){
+   const u=(t*16+i/7)%1,ex=tx+(8+32*u)*Math.cos(i*1.35+u),ey=ty-8-31*u;
+   body+='<path d="M'+ex.toFixed(2)+' '+ey.toFixed(2)+'q'+(6+3*u).toFixed(2)+' -5 7 -1t-4 6" stroke="'+(i%2?'#c9c6be':'#f5bd70')+'" stroke-width="1.6" fill="none" opacity="'+(1-u*.8).toFixed(2)+'" stroke-linecap="round"/>';
+  }
+  body+=circle(tx,ty,4,'none',S.yellow,1.5);
+ }
+ body+=circle(tx,ty,2.1,S.yellow);
+ // Rotating front-view inset of the stock/chuck; angle follows timeline.
+ const cx=65,cy=109,r=30,theta=t*Math.PI*28;
+ body+=circle(cx,cy,r+6,'#1a1512','#8e7260',1)+circle(cx,cy,r,'#747477','#b9b8b7',1.3);
+ for(let i=0;i<3;i++){const ang=theta+i*Math.PI*2/3;body+='<g transform="translate('+cx+' '+cy+') rotate('+(ang*180/Math.PI)+')">'+rect(-7,-r+1,14,17,'#2d2c2e','#c3b7aa',2)+'</g>';}
+ body+=circle(cx,cy,12,'#a1a1a4','#e0d6d0')+circle(cx+6*Math.cos(theta),cy+6*Math.sin(theta),2,S.cyan);
+ body+=text(109,100,'Вращение',S.text,12,'start',650)+text(109,115,'вид с торца',S.text,10);
+ body+='</g>';
+ // Dimension scale and arrows, independent of tool.
+ const dimStep=len>300?100:len>130?50:len>60?20:10;
+ for(let z=0;z>=-len;z-=dimStep){body+=line(X(z),354,X(z),365,'#9b8778',1);body+=text(X(z),386,z===0?'Z0':fmt(z),S.text,12,'middle')}
+ body+=line(stockX,350,origin,350,'#e2bd9d',1)+text(738,386,'Z, мм',S.text,12,'end');
+ body+=text(Math.max(19,stockX-106),351,'ПАТРОН',S.text,11,'start',700);
+ const dx=stockX+12;
+ if(!(a==='faceCycle'||a==='faceSimple')){
+  body+='<line x1="'+dx+'" y1="'+topY+'" x2="'+dx+'" y2="'+btm+'" stroke="#ffad70" stroke-width="1.2" marker-start="'+url('arr')+'" marker-end="'+url('arr')+'"/>'+text(dx+9,axis-8,'Ø'+fmt(m.d),S.white,13,'start',750);
+ }
+ const zMark=clamp(tool[0],-len,0),idx=Math.min(samples-1,Math.max(0,Math.round((zMark+len)/len*(samples-1)))),currentD=profile[idx];
+ const pass=passCount?Math.max(1,nextPass(activeIndex)):0;
+ const passStr=passCount?('Проход '+pass+' / '+passCount):'Перемещение';
+ body+=rect(14,399,732,30,'#30241d','#604334',6)+line(27,414,49,414,S.cyan,2,'5 4')+text(55,418,'Быстро',S.text,11)+line(127,414,149,414,S.green,2)+text(155,418,'Подача',S.text,11)+line(226,414,248,414,S.yellow,1,'5 4')+text(254,418,'Контур',S.text,11)+text(727,418,passStr,S.white,13,'end',750);
+ const info={kind:'motion',motion:complete?'Готово':cutting?'Рабочая подача':'Быстрый ход',pass:passStr,x:fmt(tool[1])+' мм',z:fmt(tool[0])+' мм',progress:Math.round(t*100),tool:a==='drill'?'Спиральное сверло':a.startsWith('thread')?'Резьбовой резец':a==='groove'||a==='faceGroove'?'Канавочный резец':'Проходной резец',contact:contact?'Снятие металла':cutting?'Подход к металлу':'Резания нет',step:activeIndex,segments:m.s.length,complete,currentD:fmt(currentD)};
+ return{html:'<svg viewBox="0 0 760 440" role="img" aria-label="'+esc(active.label||'Токарная обработка')+'" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>',note:complete?'Готово. Траектория и итоговая форма показаны на схеме.':(active.label||'Перемещение резца'),info};
 }
 function modeVisual(a,t){
  let body=text(24,23,'РЕЖИМ СТАНКА',S.text,12,'start',700)+text(615,23,Math.round(t*100)+'%',S.cyan,12,'end',700),note='';
@@ -85,7 +195,7 @@ function modeVisual(a,t){
  else if(a==='plane'||a.startsWith('offset')||a==='local'||a==='machine'){
  const ix=a.startsWith('offset')?Number(a.slice(6)):0, origin=a==='plane'?450:a==='machine'?100+350*(1-t):a==='local'?450-80*t:450-(ix+1)*12*t;
  body+=rect(110,150,340,72,'#656064','#a8a0a0',1)+rect(110,150,340,72,'url(#hatch)')+rect(78,135,38,103,'#463c34','#8b7d73');
- body+=line(70,186,575,186,S.text,1,'5 4')+line(origin,65,origin,252,S.cyan,2,'5 4')+line(origin-18,186,origin+18,186,S.cyan,2)+circle(origin,186,5,S.cyan);
+ body+=line(70,186,575,186,S.text,1,'5 4')+line(100,65,100,252,'#8e8179',1,'3 5')+text(104,263,'Машинный ноль',S.text,11)+line(origin,65,origin,252,S.cyan,2,'5 4')+line(origin-18,186,origin+18,186,S.cyan,2)+circle(origin,186,5,S.cyan);
  body+=text(origin+8,80,a==='machine'?'Машинный Z0':'Z0',S.cyan,13)+text(450,240,'Торец',S.text,12,'middle')+text(320,104,a==='plane'?'Плоскость XZ':a==='machine'?'Машинная система':a==='local'?'Локальное смещение':a==='limit'?'G50 · система / ограничение':'Рабочая система №'+(ix+1),S.white,20,'middle',750);
  if(a==='plane'){body+=line(origin,186,origin,186-111*t,S.yellow,3)+line(origin,186,origin+120*t,186,S.yellow,3)+text(origin+12,75,'X +',S.yellow,14)+text(573,204,'Z +',S.yellow,14);note='Для токарной обработки используются оси X и Z.'}
  else note=a==='machine'?'Машинный ноль постоянен; G53 не использует смещение G54.':a==='limit'?'G50 с S ограничивает обороты; адреса X/Z относятся к координатам.':'Ноль смещается, но физическая заготовка остаётся на месте.';
@@ -102,12 +212,24 @@ function modeVisual(a,t){
  else{body+=text(445,112,a==='css'?'G96 · Vc=150 м/мин':a==='rpm'?'G97 · постоянные':a==='limit'?'G50 · ПРЕДЕЛ 2500':a==='spinCW'?'M03 · CW':a==='spinCCW'?'M04 · CCW':'M05 · остановка',S.text,14,'middle',700)+text(445,175,fmt(rpm),S.white,49,'middle',800)+text(445,202,'об/мин',S.cyan,15,'middle',700);note=a==='css'?'Диаметр уменьшается — обороты растут до ограничения G50.':a==='rpm'?'Обороты остаются 800 об/мин.':a==='limit'?'Обороты растут, но не выше заданного ограничения S2500.':a==='spinStop'?'Шпиндель плавно замедляется.':a==='spinCCW'?'Вращение против часовой стрелки.':'Вращение по часовой стрелке.'}
  }
  else if(a.startsWith('comp')){const side=a==='compLeft'?-1:a==='compRight'?1:0;let px=150+350*t,py=160+Math.sin(t*Math.PI)*30;body+=path([[120,160],[250,160],[370,190],[520,190]],S.text,3);body+=path([[120,160+side*16],[250,160+side*16],[370,190+side*16],[520,190+side*16]],S.cyan,2,'6 4');body+=circle(px,py+side*16,12,S.yellow,S.white,1.5)+text(320,90,a==='comp0'?'G40 · по контуру':a==='compLeft'?'G41 · слева':'G42 · справа',S.white,24,'middle',750)+text(320,250,'Радиус вершины компенсируется относительно контура',S.text,13,'middle');note='Сплошная линия — заданный контур; пунктир — траектория с компенсацией.'}
- else if(a==='dwell'){label('G04 · ВЫДЕРЖКА','Движение инструмента приостановлено',fmt((1-t))+' с');body+=rect(145,239,350,5,'#574337')+rect(145,239,350*t,5,S.cyan);note='Таймер идёт, координаты резца стоят на месте.'}
+ else if(a==='dwell'){
+  body+=rect(98,122,164,96,'#65666a','#b9b6b4',4)+rect(70,107,36,126,'#38383b','#96928b',4)+line(72,170,282,170,S.text,1,'5 4');
+  for(let i=0;i<6;i++)body+=line(107,170+40*Math.sin(t*12+i),254,170+40*Math.sin(t*12+i),'#eae3da33',1.5);
+  body+=path([[234,102],[248,85],[264,89],[250,109]],S.yellow,4)+text(170,246,'Резец неподвижен',S.text,14,'middle')+text(440,83,'G04 · ВЫДЕРЖКА',S.white,21,'middle',750)+circle(440,166,60,'#31251d','#6c503a',3);
+  const angle=(1-t)*Math.PI*2;body+=line(440,166,440+47*Math.sin(angle),166-47*Math.cos(angle),S.cyan,3)+circle(440,166,4,S.yellow)+text(440,250,fmt(1-t)+' с',S.cyan,21,'middle',750);note='Таймер идёт, координаты резца стоят на месте; шпиндель не останавливается самой командой G04.'}
+
  else if(a==='tool'){const cx=320,cy=158;for(let i=0;i<12;i++){let z=i*Math.PI/6+Math.PI/6*Math.floor(t*6);let x=cx+78*Math.cos(z),y=cy+78*Math.sin(z);body+=circle(x,y,17,i===0&&t>.6?S.yellow:'#4f3c2e',S.text,1)+text(x,y+5,i+1,i===0&&t>.6?'#27190f':S.text,13,'middle',700)}body+=circle(cx,cy,39,'#38271d',S.cyan,2)+text(cx,cy+5,'T01',S.cyan,16,'middle',750);note='Револьверная головка поворачивается к инструменту №1, выбирается корректор №1.'}
- else if(a==='cancelDrill'){label('G80 · ОТМЕНА','Активный цикл сверления',t<.55?'G83 АКТИВЕН':'G83 ОТМЕНЁН');note='После отмены автоматические повторения сверления прекращаются.'}
+ else if(a==='cancelDrill'){
+  const cancelled=t>=.55,tip=cancelled?385:385-115*Math.sin(Math.PI*clamp(t/.55,0,1)*3)**2;
+  body+=text(320,72,'G80 · ОТМЕНА ЦИКЛА',S.white,22,'middle',750)+rect(92,121,258,94,'#77767a','#c4bcb5',3)+rect(306,159,44,18,S.bg,S.cyan,0)+line(65,168,574,168,S.text,1,'5 4');
+  body+='<polygon points="'+[ [tip,168],[tip+15,158],[tip+130,158],[tip+130,178],[tip+15,178] ].map(x=>x.join(',')).join(' ')+'" fill="#a6a6a8" stroke="#e2dbd5"/>';
+  for(let i=18;i<125;i+=14)body+=line(tip+i,159,tip+i+9,177,'#343135',3);
+  body+=rect(180,239,280,38,'#34261e','#8a6043',7)+text(320,263,cancelled?'G83 ОТМЕНЁН':'G83 АКТИВЕН',cancelled?S.yellow:S.green,16,'middle',800);
+  note=cancelled?'Цикл отменён. Новые сверлильные движения не запускаются автоматически.':'До G80 сверлильный цикл ещё активен.'}
+
  else{let rows=['N010 G00 X42 Z2','N020 '+(a==='macro'?'G65 P1000':a==='subInner'?'M97 P100':a==='subOuter'?'M98 P1000':a==='subReturn'?'M99':a==='optStop'?'M01':a==='stop'?'M00':a==='rewind'?'M30':'M02'),'N030 G01 Z-20','N040 M30'];for(let i=0;i<rows.length;i++){const y=65+i*43;body+=rect(80,y,480,35,(t<.3?0:t<.65?1:(a==='stop'||a==='optStop'||a==='end'?1:a==='rewind'?0:2))===i?'#6b351d':'#30231c','#593d2a',5)+text(95,y+23,rows[i],S.white,15)}
  if(a==='macro'||a.startsWith('sub')){body+=text(320,255,t<.35?'ВЫЗОВ':t<.75?(a==='subReturn'?'ВОЗВРАТ':'ВЫПОЛНЕНИЕ ПОДПРОГРАММЫ'):'ВОЗВРАТ В ОСНОВНУЮ',S.cyan,14,'middle',750);note='Указатель исполнения переходит между основной и подпрограммой.'}else{body+=text(320,255,t<.3?'ВЫПОЛНЕНИЕ':a==='stop'||a==='optStop'?'ПАУЗА':a==='rewind'?'КОНЕЦ · ВОЗВРАТ К НАЧАЛУ':'ПРОГРАММА ЗАВЕРШЕНА',S.yellow,14,'middle',750);note=a==='optStop'?'Пауза только при разрешённом опциональном останове.':'Команда управляет ходом исполнения программы.'}}
- return{html:svg(body,'Демонстрация режима '+a),note}
+ return{html:svg(body,'Демонстрация режима '+a),note,info:{kind:'mode',progress:Math.round(t*100),phase:t>=.999?'Завершено':t<.28?'Исходное состояние':t<.72?'Действие команды':'Результат'}}
 }
 let selected=CODE_DATA.find(x=>x.code==='G71'),group='Точение',search='',favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem('cnc-favorites')||'[]'))}catch{}
 let refT=0,buildT=0,refPlaying=false,buildPlaying=false,buildModel=null,activeTab='reference',lastRef=0,lastBuild=0;
@@ -130,8 +252,28 @@ function renderList(){
  box.scrollTop=old;
 }
 function choose(code){const row=CODE_DATA.find(x=>x.code===code);if(!row)return;selected=row;refT=0;refPlaying=false;$('selectedCode').textContent=row.code;$('selectedGroup').textContent=row.group;$('selectedTitle').textContent=row.title;$('selectedDesc').textContent=row.desc;$('syntax').textContent=row.example;$('params').innerHTML=row.params.map(([a,b])=>'<div class="param"><code>'+esc(a)+'</code><span>'+esc(b)+'</span></div>').join('');$('tip').textContent=row.tip;$('favorite').textContent=favorites.has(code)?'★':'☆';$('timeline').value=0;renderList();drawRef()}
-function drawRef(){const model=modelFor(selected.anim),r=model?renderMotion(model,refT,selected.anim):modeVisual(selected.anim,refT);$('animation').innerHTML=r.html;$('animNote').textContent=r.note;$('timeline').value=Math.round(refT*1000);$('play').textContent=refPlaying?'Ⅱ Пауза':refT>=1?'↺ Повторить':'▶ Запуск'}
-function drawBuilder(){if(!buildModel)return;const r=renderMotion(buildModel,buildT,'builder');$('builderAnim').innerHTML=r.html;$('builderTimeline').value=Math.round(buildT*1000);$('builderStats').textContent=r.note+' · '+(Math.round(buildT*100))+'%';$('builderPlay').textContent=buildPlaying?'Ⅱ Пауза':buildT>=1?'↺ Повторить':'▶ Запуск'}
+function infoCard(label,value,accent=false){return '<div class="readout '+(accent?'readout-active':'')+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>'}
+function drawInfo(id,progress,step,prev,next,r,t){
+ const d=r.info;
+ $(id).innerHTML=d.kind==='motion'
+   ?infoCard('Инструмент',d.tool)+infoCard('Движение',d.motion,true)+infoCard('Координата X (Ø)',d.x)+infoCard('Координата Z',d.z)+infoCard('Проход',d.pass)+infoCard('Резание',d.complete?'Завершено':d.contact)
+   :infoCard('Состояние',d.phase,true)+infoCard('Тип','Режим / команда');
+ $(progress).textContent=d.progress+'%';
+ $(step).textContent=d.kind==='motion'?'Кадр '+(d.step+1)+' / '+d.segments:d.phase;
+ $(prev).disabled=t<=.0001;$(next).disabled=t>=.9999;
+}
+function toggleZoom(button,box){const on=$(box).classList.toggle('zoomed');$(button).setAttribute('aria-pressed',on);$(button).textContent=on?'Уменьшить':'Увеличить'}
+$('refZoom').onclick=()=>toggleZoom('refZoom','animation');$('buildZoom').onclick=()=>toggleZoom('buildZoom','builderAnim');
+function frameSeek(m,t,dir){
+ let marks=[0];
+ if(m){const times=segmentTimes(m),sum=times.reduce((a,b)=>a+b,0);for(const dt of times)marks.push(marks.at(-1)+dt/sum)}
+ else marks.push(.28,.72,1);
+ marks=marks.map(x=>clamp(x,0,1));
+ if(dir>0)return marks.find(x=>x>t+.0001)??1;
+ return marks.filter(x=>x<t-.0001).at(-1)??0;
+}
+function drawRef(){const model=modelFor(selected.anim),r=model?renderMotion(model,refT,selected.anim):modeVisual(selected.anim,refT);$('animation').innerHTML=r.html;$('animNote').textContent=r.note;$('timeline').value=Math.round(refT*1000);$('play').textContent=refPlaying?'Ⅱ Пауза':refT>=1?'↺ Повторить':'▶ Запуск';drawInfo('motionInfo','refPercent','refStep','refPrev','refNext',r,refT)}
+function drawBuilder(){if(!buildModel)return;const r=renderMotion(buildModel,buildT,'builder');$('builderAnim').innerHTML=r.html;$('builderTimeline').value=Math.round(buildT*1000);$('builderStats').textContent=r.note;$('builderPlay').textContent=buildPlaying?'Ⅱ Пауза':buildT>=1?'↺ Повторить':'▶ Запуск';drawInfo('builderInfo','buildPercent','buildStep','buildPrev','buildNext',r,buildT)}
 const ids=['stock','target','length','clamp','cutLength','depth','allowance','zAllowance','feed','rpm'];
 function updateBuilder(){let v=Object.fromEntries(ids.map(x=>[x,Number($(x).value)])),error='';
  if(ids.some(x=>!Number.isFinite(v[x])||$(x).value===''))error='Заполни все поля числами.';
@@ -142,7 +284,7 @@ function updateBuilder(){let v=Object.fromEntries(ids.map(x=>[x,Number($(x).valu
  const passes=Math.ceil((v.stock-v.target-v.allowance)/(2*v.depth));if(!error&&passes>100)error='Слишком много проходов для визуализатора. Увеличь учебную глубину.';
  $('validation').classList.toggle('error',!!error);$('validation').textContent=error||'Свободно '+fmt(v.length-v.clamp)+' мм · запас до кулачков '+fmt(v.length-v.clamp-v.cutLength)+' мм · '+passes+' черновых проходов + G70.';
  $('copyProgram').disabled=!!error;$('builderPlay').disabled=!!error;
- if(error){buildModel=null;buildPlaying=false;$('program').textContent='Исправь параметры заготовки.';$('builderAnim').innerHTML='<div class="anim-note" style="padding:18px">Невозможно построить учебную траекторию.</div>';$('builderStats').textContent='';return}
+ if(error){buildModel=null;buildPlaying=false;$('program').textContent='Исправь параметры заготовки.';$('builderAnim').innerHTML='<div class="anim-note" style="padding:18px">Невозможно построить учебную траекторию.</div>';$('builderStats').textContent='';$('builderInfo').innerHTML='';$('buildStep').textContent='Нет траектории';$('buildPercent').textContent='—';$('buildPrev').disabled=$('buildNext').disabled=true;return}
  v.free=v.length-v.clamp;v.d=v.stock;v.cut=v.cutLength;v.allow=v.allowance;v.zallow=v.zAllowance;buildModel=modelFor('rough',v);buildT=0;buildPlaying=false;
  $('program').textContent=['G21 G18 G40 G99','G54','T0101','G97 S'+fmt(v.rpm)+' M03','G00 X'+fmt(v.stock+2)+' Z2','G71 U'+fmt(v.depth)+' R0.3','G71 P100 Q110 U'+fmt(v.allowance)+' W'+fmt(v.zAllowance)+' F'+fmt(v.feed),'N100 G00 X'+fmt(v.target),'N110 G01 Z-'+fmt(v.cutLength)+' F'+fmt(Math.max(.01,v.feed/2)),'G70 P100 Q110','G00 X'+fmt(v.stock+10)+' Z5','M05','M30'].join('\n');drawBuilder()
 }
@@ -156,6 +298,10 @@ $('favorite').onclick=()=>{if(favorites.has(selected.code))favorites.delete(sele
 $('play').onclick=()=>{if(refT>=1)refT=0;refPlaying=!refPlaying;drawRef()};
 $('reset').onclick=()=>{refT=0;refPlaying=false;drawRef()};
 $('timeline').oninput=()=>{refT=Number($('timeline').value)/1000;refPlaying=false;drawRef()};
+$('refPrev').onclick=()=>{refPlaying=false;refT=frameSeek(modelFor(selected.anim),refT,-1);drawRef()};
+$('refNext').onclick=()=>{refPlaying=false;refT=frameSeek(modelFor(selected.anim),refT,1);drawRef()};
+$('buildPrev').onclick=()=>{if(buildModel){buildPlaying=false;buildT=frameSeek(buildModel,buildT,-1);drawBuilder()}};
+$('buildNext').onclick=()=>{if(buildModel){buildPlaying=false;buildT=frameSeek(buildModel,buildT,1);drawBuilder()}};
 $('copyRef').onclick=()=>copy(selected.example);
 $('builderPlay').onclick=()=>{if(!buildModel)return;if(buildT>=1)buildT=0;buildPlaying=!buildPlaying;drawBuilder()};
 $('builderReset').onclick=()=>{buildT=0;buildPlaying=false;drawBuilder()};
@@ -168,5 +314,5 @@ let quizAt=0,score=0,answered=false;
 function showQuiz(){answered=false;$('quizNext').classList.add('hidden');$('quizFeedback').textContent='';if(quizAt>=QUIZ.length){$('quizProgress').textContent='Результат';$('quizQuestion').textContent=score+' из '+QUIZ.length+' верно';$('quizOptions').innerHTML='<button id="quizRestart">Повторить тренировку</button>';$('quizRestart').onclick=()=>{quizAt=0;score=0;showQuiz()};return}
  const q=QUIZ[quizAt];$('quizProgress').textContent='Вопрос '+(quizAt+1)+' / '+QUIZ.length;$('quizQuestion').textContent=q[0];$('quizOptions').innerHTML=q[1].map((x,i)=>'<button data-answer="'+i+'">'+esc(x)+'</button>').join('');$('quizOptions').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(answered)return;answered=true;const i=Number(b.dataset.answer);if(i===q[2])score++;[...$('quizOptions').children].forEach((v,k)=>{v.disabled=true;v.classList.toggle('correct',k===q[2]);v.classList.toggle('wrong',k===i&&i!==q[2])});$('quizFeedback').className='tip';$('quizFeedback').textContent=(i===q[2]?'Верно! ':'Не совсем. ')+q[3];$('quizNext').classList.remove('hidden')})}
 $('quizNext').onclick=()=>{quizAt++;showQuiz()};
-function tick(now){let dt=Math.min(.10,(now-(lastRef||now))/1000);lastRef=now;if(refPlaying&&activeTab==='reference'){refT=Math.min(1,refT+dt*Number($('speed').value)/9);if(refT>=1)refPlaying=false;drawRef()}if(buildPlaying&&activeTab==='builder'){buildT=Math.min(1,buildT+dt/13);if(buildT>=1)buildPlaying=false;drawBuilder()}requestAnimationFrame(tick)}
+let lastPaint=0;function tick(now){let dt=Math.min(.10,(now-(lastRef||now))/1000);lastRef=now;if(refPlaying&&activeTab==='reference'){refT=Math.min(1,refT+dt*Number($('speed').value)/9);if(refT>=1){refPlaying=false;drawRef()}else if(now-lastPaint>=33){lastPaint=now;drawRef()}}if(buildPlaying&&activeTab==='builder'){buildT=Math.min(1,buildT+dt/13);if(buildT>=1){buildPlaying=false;drawBuilder()}else if(now-lastPaint>=33){lastPaint=now;drawBuilder()}}requestAnimationFrame(tick)}
 choose('G71');updateBuilder();showQuiz();requestAnimationFrame(tick);

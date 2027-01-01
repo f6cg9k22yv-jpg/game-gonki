@@ -123,3 +123,25 @@ footer a{color:var(--acc)}
  .param{grid-template-columns:85px 1fr;gap:10px}.syntax{font-size:14px;padding:15px}.star{padding:8px}.tip{padding:13px}
 }
 @media(max-width:360px){main{padding:17px 11px}.panel{padding:15px}.nav button{font-size:13px;padding:9px 6px}.brand small{font-size:9px}.intro h1{font-size:29px}.filters button{padding:9px 8px}.playbar{gap:5px}.primary.small{padding:8px}.playbar select{padding:5px}}
+
+/* Detailed simulation console */
+.motion-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:18px}
+.readout{min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--bg);padding:11px 12px}
+.readout span{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-bottom:5px}
+.readout strong{display:block;font-size:14px;line-height:1.3;overflow-wrap:anywhere;font-weight:700}
+.readout-active{background:var(--accent-soft);border-color:var(--acc)}
+.readout-active strong{color:var(--acc)}
+.step-controls{margin-top:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.step-controls .quiet-button{padding:9px 13px}
+.step-label{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px;text-align:center}
+.step-label b{color:var(--acc);font:700 14px ui-monospace,monospace}
+.visual-caption{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+.anim-note{min-height:0;margin-top:13px;color:var(--text);font-weight:600}
+@media(max-width:920px){.motion-info{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.motion-info{gap:8px;margin-top:14px}.readout{padding:10px}.readout strong{font-size:14px}.step-controls{gap:6px}.step-controls .quiet-button{padding:8px 10px}.step-label{gap:3px;font-size:12px}.animation svg{min-height:0}}
+.visual-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.zoom-button{font-size:13px;min-height:36px;padding:6px 9px}
+.zoom-button[aria-pressed=true]{color:var(--acc);border-color:var(--acc)}
+.animation.zoomed{overflow-x:auto;scrollbar-color:var(--acc) var(--surface2)}
+.animation.zoomed svg{width:118%;min-width:720px;max-width:none}
+@media(max-width:760px){.visual-actions .tag{display:none}.zoom-button{min-height:40px}.animation.zoomed svg{width:720px;min-width:720px}.visual .section-title h2{font-size:19px}}
